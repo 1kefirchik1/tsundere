@@ -5,19 +5,12 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.View;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
+import android.view.ViewGroup;
 import android.widget.Toast;
 
-/** Маленькое окно поверх текущего приложения. */
+/** Окно из меню выделения текста и из "Поделиться". */
 public class PopupActivity extends Activity {
-    private TextView output;
-    private Button replace, copy, retry;
-    private String source;
-    private String result;
+    private ResultPanel panel;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -32,73 +25,28 @@ public class PopupActivity extends Activity {
             finish();
             return;
         }
-        source = text.toString();
         boolean canReplace = fromSelection
                 && !intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false);
 
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad, pad, pad);
-
-        output = new TextView(this);
-        output.setTextSize(16);
-        output.setTextIsSelectable(true);
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(output);
-        root.addView(scroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
-
-        replace = button(root, "Заменить", v -> {
-            setResult(RESULT_OK, new Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, (CharSequence) result));
-            finish();
-        });
-        replace.setVisibility(canReplace ? View.VISIBLE : View.GONE);
-        copy = button(root, "Копировать", v -> {
-            ClipboardManager clipboard = getSystemService(ClipboardManager.class);
-            clipboard.setPrimaryClip(ClipData.newPlainText("Цундере", result));
-            Toast.makeText(this, "Скопировано", Toast.LENGTH_SHORT).show();
-            finish();
-        });
-        retry = button(root, "Ещё раз", v -> generate());
-
-        setContentView(root);
-        generate();
+        panel = new ResultPanel(this, text.toString(), canReplace ? "Заменить" : "Копировать",
+                result -> {
+                    if (canReplace) {
+                        setResult(RESULT_OK, new Intent()
+                                .putExtra(Intent.EXTRA_PROCESS_TEXT, (CharSequence) result));
+                    } else {
+                        getSystemService(ClipboardManager.class)
+                                .setPrimaryClip(ClipData.newPlainText("Цундере", result));
+                        Toast.makeText(this, "Скопировано", Toast.LENGTH_SHORT).show();
+                    }
+                    finish();
+                }, this::finish);
+        setContentView(panel.view);
+        getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
-    private Button button(LinearLayout root, String label, View.OnClickListener listener) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setOnClickListener(listener);
-        root.addView(b);
-        return b;
-    }
-
-    private void generate() {
-        setBusy(true);
-        output.setText("Д-думаю... не торопи меня!");
-        new Thread(() -> {
-            String value = null;
-            String error = null;
-            try {
-                value = Ai.rewrite(getApplicationContext(), source);
-            } catch (Exception e) {
-                error = e.getMessage();
-            }
-            final String done = value;
-            final String failed = error;
-            runOnUiThread(() -> {
-                if (isDestroyed()) return;
-                result = done;
-                output.setText(done != null ? done : "Не получилось: " + failed);
-                setBusy(false);
-            });
-        }).start();
-    }
-
-    private void setBusy(boolean busy) {
-        replace.setEnabled(!busy && result != null);
-        copy.setEnabled(!busy && result != null);
-        retry.setEnabled(!busy);
+    @Override
+    protected void onDestroy() {
+        if (panel != null) panel.close();
+        super.onDestroy();
     }
 }
