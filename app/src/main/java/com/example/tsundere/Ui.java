@@ -12,18 +12,31 @@ public class Ui {
         );
     }
 
-    public static GradientDrawable cardBackground(String hexColor, int radiusDp) {
+    public static GradientDrawable dialogBackground(Context ctx) {
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#1E1E2E"));
-        bg.setStroke(4, Color.parseColor(hexColor));
-        bg.setCornerRadius(radiusDp);
+        bg.setColor(Color.parseColor("#231D2B"));
+        bg.setCornerRadius(dp(ctx, 22));
         return bg;
     }
 
-    public static GradientDrawable buttonBackground(String hexColor, int radiusDp) {
+    public static GradientDrawable messageBoxBackground(Context ctx) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.parseColor("#32293D"));
+        bg.setCornerRadius(dp(ctx, 16));
+        return bg;
+    }
+
+    public static GradientDrawable primaryButton(Context ctx, String hexColor) {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.parseColor(hexColor));
-        bg.setCornerRadius(radiusDp);
+        bg.setCornerRadius(dp(ctx, 14));
+        return bg;
+    }
+
+    public static GradientDrawable secondaryButton(Context ctx) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.parseColor("#32293D"));
+        bg.setCornerRadius(dp(ctx, 14));
         return bg;
     }
 }

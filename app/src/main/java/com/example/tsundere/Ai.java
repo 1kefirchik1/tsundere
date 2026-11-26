@@ -1,71 +1,87 @@
 package com.example.tsundere;
 
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.Random;
 
 public class Ai {
 
     private final Random random = new Random();
-    private final Map<CharacterStyle, List<String>> phrasesByStyle = new HashMap<>();
 
-    public Ai() {
-        phrasesByStyle.put(CharacterStyle.TSUNDERE, Arrays.asList(
-                "Э-э, ты чего опять меня отвлекаешь?! Я вообще-то занята... но раз уж пришёл, говори быстрее!",
-                "Не подумай, что я волнуюсь о тебе! Просто... ну, не забывай вовремя отдыхать, бака!",
-                "Хмф, ладно, я помогу. Только не воображай себе лишнего!"
-        ));
+    public String stylize(String rawMessage, CharacterStyle style) {
+        CharacterStyle active = (style != null) ? style : CharacterStyle.TSUNDERE;
+        String base = (rawMessage == null || rawMessage.trim().isEmpty())
+                ? "пойдём со мной"
+                : rawMessage.trim();
 
-        phrasesByStyle.put(CharacterStyle.YANDERE, Arrays.asList(
-                "Ты ведь никуда не уйдёшь от меня, правда? Только я по-настоящему понимаю тебя...",
-                "Я видела, что ты заглянул сюда. Не нужно ни с кем другим говорить, я ведь рядом.",
-                "Навсегда вместе. Никаких «потом» — только ты и я."
-        ));
+        String lower = lowercaseFirst(stripTrailingPunctuation(base));
+        String upper = base.toUpperCase();
 
-        phrasesByStyle.put(CharacterStyle.FEMBOY, Arrays.asList(
-                "Приветик~ Ну что, соскучился по мне? Я тут как раз сделал всё красиво и мило!",
-                "Хе-хе, ну не смотри так пристально, я же засмущаюсь~ Чем могу помочь, солнышко?",
-                "Мм, звучит интересно! Давай разберёмся вместе, мне прямо нравится~"
-        ));
-
-        phrasesByStyle.put(CharacterStyle.CATGIRL, Arrays.asList(
-                "Мяу! Ты позвал меня? *ушки дёрнулись* Погладь и расскажи, что случилось, ня~",
-                "Мурр... Я уже тут! Если будешь хорошо себя вести, поделюсь самым тёплым настроением~",
-                "Фырк! Не дразни меня, я не ленивый котик... хотя вздремнуть на солнышке бы не отказалась, мяу."
-        ));
-
-        phrasesByStyle.put(CharacterStyle.MOMMY, Arrays.asList(
-                "Иди сюда, мой хороший. Рассказывай, что тебя тревожит, мы со всем спокойно разберёмся.",
-                "Ты сегодня много старался. Не забывай попить воды и дать себе передышку, я рядом.",
-                "Всё будет хорошо, не переживай так сильно. Сделай глубокий вдох — я помогу."
-        ));
+        switch (active) {
+            case TSUNDERE:
+                return stylizeTsundere(lower, upper);
+            case YANDERE:
+                return stylizeYandere(lower, upper);
+            case FEMBOY:
+                return stylizeFemboy(lower, upper);
+            case CATGIRL:
+                return stylizeCatgirl(lower, upper);
+            case MOMMY:
+                return stylizeMommy(lower, upper);
+            default:
+                return base;
+        }
     }
 
-    public String reply(String userInput, CharacterStyle style) {
-        CharacterStyle activeStyle = (style != null) ? style : CharacterStyle.TSUNDERE;
-        List<String> pool = phrasesByStyle.get(activeStyle);
-        String baseReply = pool.get(random.nextInt(pool.size()));
+    private String stylizeTsundere(String lower, String upper) {
+        String[] variants = new String[]{
+                "Ч-ЧТО?! " + upper + "?! ЧТО ТЫ, БАКА, ХОЧЕШЬ ЧТОБЫ Я ДЕЛАЛ ЭТО С ТОБОЙ?! Я ВООБЩЕ НЕ ВОЛНУЮСЬ! ПРОСТО ТАК ВЫШЛО, ЯСНО?! (краснеет) СТРАННЫЙ, ЧТО ЛИ! ХОРОШО, ПОШЛИ. ТОЛЬКО НЕ ЗАМЕТЬ, ЧТО Я РАД! (отворачивается)",
+                "Н-НУ И ЧТО, ЧТО " + upper + "?! НЕ ДУМАЙ НИЧЕГО ЛИШНЕГО, БАКА! Я ПРОСТО ОКАЗАЛСЯ РЯДОМ... (бурчит) Ладно, пойдём уже, раз пристал!",
+                "ХМФ! " + upper + " — ТЫ СЕРЬЁЗНО?! Я НЕ РАДИ ТЕБЯ СТАРАЮСЬ, ДУРАК! (тихо) ...но если надо, я помогу, ясно?!"
+        };
+        return variants[random.nextInt(variants.length)];
+    }
 
-        if (userInput == null || userInput.trim().isEmpty()) {
-            return baseReply;
-        }
+    private String stylizeYandere(String lower, String upper) {
+        String[] variants = new String[]{
+                "Ты сказал: «" + lower + "»... Как мило. Никому больше не говори об этом, только мне. Ты ведь никуда от меня не денешься, правда? ♥",
+                "Я слышала каждое слово — " + lower + ". Навсегда вместе, без лишних людей вокруг. Только ты и я.",
+                "Не отводи взгляд... «" + lower + "» — я запомню это навсегда. Будь рядом и ни на кого не смотри."
+        };
+        return variants[random.nextInt(variants.length)];
+    }
 
-        String trimmed = userInput.trim();
-        switch (activeStyle) {
-            case TSUNDERE:
-                return baseReply + " (И вообще, «" + trimmed + "» — звучит не так уж безнадёжно...)";
-            case YANDERE:
-                return baseReply + " Я запомнила каждое твоё слово: «" + trimmed + "».";
-            case FEMBOY:
-                return baseReply + " Насчёт «" + trimmed + "» — звучит супер мило~";
-            case CATGIRL:
-                return baseReply + " *мурчит на «" + trimmed + "»* Ня~";
-            case MOMMY:
-                return baseReply + " По поводу «" + trimmed + "» — давай посмотрим на это шаг за шагом.";
-            default:
-                return baseReply;
-        }
+    private String stylizeFemboy(String lower, String upper) {
+        String[] variants = new String[]{
+                "Хе-хе~ Нуу, «" + lower + "» ✨ Звучит супер миленько, не смущай меня так сильно~ 💕",
+                "Приветик~ Если ты про «" + lower + "», то я прямо за~ Давай сделаем это красиво, солнышко?~",
+                "Мм~ «" + lower + "» (⁄ ⁄•⁄ω⁄•⁄ ⁄) Ты такой милый, когда так говоришь~"
+        };
+        return variants[random.nextInt(variants.length)];
+    }
+
+    private String stylizeCatgirl(String lower, String upper) {
+        String[] variants = new String[]{
+                "Мяу! «" + lower + "», ня~ *ушки дёрнулись* Погладь за ушком, мяу~ 🐾",
+                "Мурр... «" + lower + "»~ Я уже тут, не фырчи, мяу~",
+                "Ня-а! «" + lower + "» — фыр-фыр, вот так вот, котик на связи, мяу~"
+        };
+        return variants[random.nextInt(variants.length)];
+    }
+
+    private String stylizeMommy(String lower, String upper) {
+        String[] variants = new String[]{
+                "Иди сюда, мой хороший... «" + lower + "». Не переживай, я всё спокойно улажу, солнышко.",
+                "Умничка, что сказал — «" + lower + "». Я рядом и помогу тебе со всем разобраться.",
+                "Тише, сладкий... «" + lower + "». Всё будет хорошо, можешь на меня положиться."
+        };
+        return variants[random.nextInt(variants.length)];
+    }
+
+    private String stripTrailingPunctuation(String s) {
+        return s.replaceAll("[.!?]+$", "").trim();
+    }
+
+    private String lowercaseFirst(String s) {
+        if (s.isEmpty()) return s;
+        return Character.toLowerCase(s.charAt(0)) + s.substring(1);
     }
 }
