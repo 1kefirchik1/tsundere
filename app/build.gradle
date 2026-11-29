@@ -4,29 +4,28 @@ plugins {
 
 android {
     namespace 'com.example.tsundere'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
-        applicationId "com.example.tsundere"
+        applicationId 'com.example.tsundere'
         minSdk 26
         targetSdk 34
-        versionCode 6
-        versionName "6.0"
+        versionCode 4
+        versionName '4.0'
     }
 
-    buildTypes {
-        release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+    // Постоянный отладочный ключ, чтобы новые сборки ставились поверх старых.
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
         }
     }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-}
-
-dependencies {
-    implementation 'androidx.appcompat:appcompat:1.7.0'
-    implementation 'com.google.android.material:material:1.12.0'
 }

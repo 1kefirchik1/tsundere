@@ -1,147 +1,169 @@
 package com.example.tsundere;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Color;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Spinner;
+import android.widget.Switch;
 import android.widget.TextView;
-import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
-
-public class MainActivity extends AppCompatActivity {
-
-    private Ai ai;
-    private CharacterStyle currentStyle;
-    private ResultPanel resultPanel;
+/** Главный экран: включение кнопки и настройки. */
+public class MainActivity extends Activity {
+    private TextView status;
+    private EditText key, url, model, prompt;
+    private FlowLayout styles;
+    private TextView promptLabel;
+    /** Стиль, описание которого сейчас в поле. */
+    private Styles.Style editing;
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        ai = new Ai();
-        currentStyle = CharacterStyle.load(this);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.parseColor("#16121C"));
-
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        int pad = Ui.dp(this, 16);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int p = Ui.dp(this, 20);
-        root.setPadding(p, p, p, p);
+        root.setPadding(pad, pad, pad, pad);
 
-        TextView header = new TextView(this);
-        header.setText("Стиль сообщения");
-        header.setTextColor(Color.WHITE);
-        header.setTextSize(20f);
-        root.addView(header);
+        LinearLayout header = Ui.add(root, new LinearLayout(this), 8);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.icon);
+        header.addView(logo, new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56)));
+        LinearLayout names = new LinearLayout(this);
+        names.setOrientation(LinearLayout.VERTICAL);
+        names.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        Ui.add(names, Ui.title(this, getString(R.string.app_name), 28), 0);
+        Ui.add(names, Ui.text(this, "Пиши в любом стиле", 14, Ui.MUTED), 0);
+        header.addView(names);
 
-        Spinner styleSpinner = new Spinner(this);
-        CharacterStyle[] styles = CharacterStyle.values();
-        String[] labels = new String[styles.length];
-        int selectedIndex = 0;
-        for (int i = 0; i < styles.length; i++) {
-            labels[i] = styles[i].getDisplayName() + " " + styles[i].getBadge();
-            if (styles[i] == currentStyle) selectedIndex = i;
-        }
-        styleSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, labels));
-        styleSpinner.setSelection(selectedIndex);
-        root.addView(styleSpinner);
+        LinearLayout overlay = Ui.add(root, Ui.card(this), 20);
+        Ui.add(overlay, Ui.title(this, "Плавающая кнопка", 18), 0);
+        status = Ui.add(overlay, Ui.text(this, "", 14, Ui.MUTED), 6);
+        Switch show = new Switch(this);
+        show.setText("Показывать кнопку");
+        show.setTextColor(Ui.TEXT);
+        show.setChecked(Ai.prefs(this).getBoolean("bubble", true));
+        show.setOnCheckedChangeListener((v, on) ->
+                Ai.prefs(this).edit().putBoolean("bubble", on).apply());
+        // Если кнопку скрыли долгим нажатием, переключатель обновится при возврате.
+        show.setTag("bubble");
+        Ui.add(overlay, show, 12);
+        Ui.add(overlay, Ui.button(this, "Открыть спец. возможности", true,
+                v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))), 12);
+        Ui.add(overlay, Ui.button(this, "Настройки приложения", false,
+                v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getPackageName(), null)))), 8);
+        Ui.add(overlay, Ui.text(this, "Если Android пишет «настройка ограничена»: открой настройки "
+                + "приложения, нажми ⋮ вверху и разреши ограниченные настройки.", 13, Ui.MUTED), 10);
 
-        EditText input = new EditText(this);
-        input.setHint("Введи текст для изменения стиля...");
-        input.setHintTextColor(Color.GRAY);
-        input.setTextColor(Color.WHITE);
-        root.addView(input);
-
-        resultPanel = new ResultPanel(this);
-        resultPanel.showMessage(ai.stylize(input.getText().toString(), currentStyle));
-        LinearLayout.LayoutParams panelLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        panelLp.topMargin = Ui.dp(this, 14);
-        root.addView(resultPanel, panelLp);
-
-        Button copyBtn = new Button(this);
-        copyBtn.setText("Копировать");
-        copyBtn.setTextColor(Color.WHITE);
-        copyBtn.setAllCaps(false);
-        copyBtn.setBackground(Ui.primaryButton(this, currentStyle.getAccentHex()));
-        LinearLayout.LayoutParams copyLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 48)
-        );
-        copyLp.topMargin = Ui.dp(this, 14);
-        root.addView(copyBtn, copyLp);
-
-        Button againBtn = new Button(this);
-        againBtn.setText("Ещё раз");
-        againBtn.setTextColor(Color.WHITE);
-        againBtn.setAllCaps(false);
-        againBtn.setBackground(Ui.secondaryButton(this));
-        LinearLayout.LayoutParams againLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 46)
-        );
-        againLp.topMargin = Ui.dp(this, 10);
-        root.addView(againBtn, againLp);
-
-        Button bubbleBtn = new Button(this);
-        bubbleBtn.setText("Включить оверлей");
-        bubbleBtn.setTextColor(Color.WHITE);
-        bubbleBtn.setAllCaps(false);
-        bubbleBtn.setBackground(Ui.secondaryButton(this));
-        LinearLayout.LayoutParams bubbleLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 46)
-        );
-        bubbleLp.topMargin = Ui.dp(this, 10);
-        root.addView(bubbleBtn, bubbleLp);
-
-        styleSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                currentStyle = styles[position];
-                CharacterStyle.save(MainActivity.this, currentStyle);
-                copyBtn.setBackground(Ui.primaryButton(MainActivity.this, currentStyle.getAccentHex()));
-                resultPanel.showMessage(ai.stylize(input.getText().toString(), currentStyle));
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
+        LinearLayout pick = Ui.add(root, Ui.card(this), 12);
+        Ui.add(pick, Ui.title(this, "Стиль", 18), 0);
+        styles = Ui.chips(this, new FlowLayout(this), style -> {
+            save();
+            showStyle();
         });
+        Ui.add(pick, styles, 12);
 
-        againBtn.setOnClickListener(v ->
-                resultPanel.showMessage(ai.stylize(input.getText().toString(), currentStyle))
-        );
+        LinearLayout api = Ui.add(root, Ui.card(this), 12);
+        Ui.add(api, Ui.title(this, "Нейросеть", 18), 0);
+        key = field(api, "API-ключ", Ai.prefs(this).getString("key", ""));
+        key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
 
-        copyBtn.setOnClickListener(v -> {
-            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(ClipData.newPlainText("styled_text", resultPanel.getCurrentText()));
-            Toast.makeText(this, "Скопировано", Toast.LENGTH_SHORT).show();
-        });
+        LinearLayout extra = new LinearLayout(this);
+        extra.setOrientation(LinearLayout.VERTICAL);
+        extra.setVisibility(View.GONE);
+        url = field(extra, "Адрес API", Ai.prefs(this).getString("url", Ai.DEFAULT_URL));
+        model = field(extra, "Модель", Ai.prefs(this).getString("model", Ai.DEFAULT_MODEL));
+        editing = Styles.current(this);
+        prompt = field(extra, "", Styles.description(this, editing));
+        promptLabel = (TextView) extra.getChildAt(extra.indexOfChild(prompt) - 1);
+        TextView more = Ui.button(this, "Дополнительно", false, v -> extra.setVisibility(
+                extra.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
+        more.setBackground(null);
+        more.setTextColor(Ui.ACCENT);
+        Ui.add(api, more, 4);
+        Ui.add(api, extra, 0);
 
-        bubbleBtn.setOnClickListener(v -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-                Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:" + getPackageName()));
-                startActivity(intent);
-            } else {
-                startService(new Intent(this, BubbleService.class));
-                Toast.makeText(this, "Оверлей запущен", Toast.LENGTH_SHORT).show();
-            }
-        });
+        LinearLayout check = Ui.add(root, Ui.card(this), 12);
+        Ui.add(check, Ui.title(this, "Проверка", 18), 0);
+        EditText test = field(check, "Напиши что-нибудь", "Привет, пошли гулять");
+        Ui.add(check, Ui.button(this, "Попробовать", true, v -> {
+            save();
+            startActivity(new Intent(this, PopupActivity.class)
+                    .setAction(Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, test.getText().toString()));
+        }), 12);
 
+        ScrollView scroll = new ScrollView(this);
         scroll.addView(root);
         setContentView(scroll);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Switch show = getWindow().getDecorView().findViewWithTag("bubble");
+        show.setChecked(Ai.prefs(this).getBoolean("bubble", true));
+        // Стиль могли поменять во всплывающей панели.
+        showStyle();
+        status.setText(serviceEnabled()
+                ? "Служба включена. Напиши сообщение в любом чате и нажми на облачко. "
+                        + "Долгое нажатие прячет кнопку."
+                : "Выключена. Включи «Стильку» в специальных возможностях.");
+    }
+
+    @Override
+    protected void onPause() {
+        save();
+        super.onPause();
+    }
+
+    private boolean serviceEnabled() {
+        AccessibilityManager manager = getSystemService(AccessibilityManager.class);
+        for (AccessibilityServiceInfo info : manager.getEnabledAccessibilityServiceList(
+                AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+            if (getPackageName().equals(info.getResolveInfo().serviceInfo.packageName)) return true;
+        }
+        return false;
+    }
+
+    private void save() {
+        Ai.prefs(this).edit()
+                .putString("key", key.getText().toString().trim())
+                .putString("url", url.getText().toString().trim())
+                .putString("model", model.getText().toString().trim())
+                .apply();
+        Styles.saveDescription(this, editing, prompt.getText().toString().trim());
+    }
+
+    private void showStyle() {
+        editing = Styles.current(this);
+        Ui.highlight(this, styles);
+        promptLabel.setText("Описание стиля «" + editing.name + "»");
+        prompt.setText(Styles.description(this, editing));
+    }
+
+    private EditText field(LinearLayout parent, String label, String value) {
+        Ui.add(parent, Ui.text(this, label, 13, Ui.MUTED), 12);
+        EditText edit = new EditText(this);
+        edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        edit.setText(value);
+        edit.setTextSize(15);
+        edit.setTextColor(Ui.TEXT);
+        edit.setBackground(Ui.rounded(this, Ui.FIELD, 12));
+        int pad = Ui.dp(this, 12);
+        edit.setPadding(pad, pad, pad, pad);
+        return Ui.add(parent, edit, 4);
     }
 }

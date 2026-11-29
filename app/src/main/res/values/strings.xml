@@ -1,3 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Tsundere Stylizer v6</string>
+    <string name="app_name">Стилька</string>
+    <string name="service_description">Показывает плавающую кнопку. Когда ты на неё нажимаешь, приложение читает текст из активного поля ввода, отправляет его в выбранный тобой ИИ-сервис и по кнопке «Вставить» заменяет текст в поле. Поля паролей пропускаются.</string>
 </resources>

@@ -1,87 +1,86 @@
 package com.example.tsundere;
 
-import java.util.Random;
+import android.content.Context;
+import android.content.SharedPreferences;
 
-public class Ai {
+import org.json.JSONArray;
+import org.json.JSONObject;
 
-    private final Random random = new Random();
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
-    public String stylize(String rawMessage, CharacterStyle style) {
-        CharacterStyle active = (style != null) ? style : CharacterStyle.TSUNDERE;
-        String base = (rawMessage == null || rawMessage.trim().isEmpty())
-                ? "пойдём со мной"
-                : rawMessage.trim();
+/** Запрос к любому API, совместимому с OpenAI (chat completions). */
+final class Ai {
+    static final String DEFAULT_URL = "https://openrouter.ai/api/v1/chat/completions";
+    static final String DEFAULT_MODEL = "openrouter/free";
 
-        String lower = lowercaseFirst(stripTrailingPunctuation(base));
-        String upper = base.toUpperCase();
+    static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+    }
 
-        switch (active) {
-            case TSUNDERE:
-                return stylizeTsundere(lower, upper);
-            case YANDERE:
-                return stylizeYandere(lower, upper);
-            case FEMBOY:
-                return stylizeFemboy(lower, upper);
-            case CATGIRL:
-                return stylizeCatgirl(lower, upper);
-            case MOMMY:
-                return stylizeMommy(lower, upper);
-            default:
-                return base;
+    /** Блокирующий вызов, запускать не в главном потоке. */
+    static String rewrite(Context context, String text) throws Exception {
+        SharedPreferences p = prefs(context);
+        String key = p.getString("key", "");
+        if (key.isEmpty()) {
+            throw new IOException("Нет API-ключа. Открой приложение «Стилька» и вставь его.");
+        }
+        URL url = new URL(p.getString("url", DEFAULT_URL));
+        if (!"https".equals(url.getProtocol())) {
+            throw new IOException("Адрес API должен начинаться с https://");
+        }
+
+        JSONArray messages = new JSONArray()
+                .put(new JSONObject().put("role", "system")
+                        .put("content", Styles.systemPrompt(context)))
+                .put(new JSONObject().put("role", "user").put("content", text));
+        byte[] body = new JSONObject()
+                .put("model", p.getString("model", DEFAULT_MODEL))
+                .put("messages", messages)
+                .toString().getBytes(StandardCharsets.UTF_8);
+
+        HttpURLConnection c = (HttpURLConnection) url.openConnection();
+        try {
+            c.setRequestMethod("POST");
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(60000);
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("Authorization", "Bearer " + key);
+            try (OutputStream out = c.getOutputStream()) {
+                out.write(body);
+            }
+
+            int code = c.getResponseCode();
+            String response = read(code < 400 ? c.getInputStream() : c.getErrorStream());
+            if (code >= 400) {
+                throw new IOException("Ошибка API " + code + ": " + response);
+            }
+            JSONObject message = new JSONObject(response)
+                    .getJSONArray("choices").getJSONObject(0).getJSONObject("message");
+            String result = message.isNull("content") ? "" : message.getString("content").trim();
+            if (result.isEmpty()) {
+                throw new IOException("Модель вернула пустой ответ, попробуй ещё раз.");
+            }
+            return result;
+        } finally {
+            c.disconnect();
         }
     }
 
-    private String stylizeTsundere(String lower, String upper) {
-        String[] variants = new String[]{
-                "Ч-ЧТО?! " + upper + "?! ЧТО ТЫ, БАКА, ХОЧЕШЬ ЧТОБЫ Я ДЕЛАЛ ЭТО С ТОБОЙ?! Я ВООБЩЕ НЕ ВОЛНУЮСЬ! ПРОСТО ТАК ВЫШЛО, ЯСНО?! (краснеет) СТРАННЫЙ, ЧТО ЛИ! ХОРОШО, ПОШЛИ. ТОЛЬКО НЕ ЗАМЕТЬ, ЧТО Я РАД! (отворачивается)",
-                "Н-НУ И ЧТО, ЧТО " + upper + "?! НЕ ДУМАЙ НИЧЕГО ЛИШНЕГО, БАКА! Я ПРОСТО ОКАЗАЛСЯ РЯДОМ... (бурчит) Ладно, пойдём уже, раз пристал!",
-                "ХМФ! " + upper + " — ТЫ СЕРЬЁЗНО?! Я НЕ РАДИ ТЕБЯ СТАРАЮСЬ, ДУРАК! (тихо) ...но если надо, я помогу, ясно?!"
-        };
-        return variants[random.nextInt(variants.length)];
-    }
-
-    private String stylizeYandere(String lower, String upper) {
-        String[] variants = new String[]{
-                "Ты сказал: «" + lower + "»... Как мило. Никому больше не говори об этом, только мне. Ты ведь никуда от меня не денешься, правда? ♥",
-                "Я слышала каждое слово — " + lower + ". Навсегда вместе, без лишних людей вокруг. Только ты и я.",
-                "Не отводи взгляд... «" + lower + "» — я запомню это навсегда. Будь рядом и ни на кого не смотри."
-        };
-        return variants[random.nextInt(variants.length)];
-    }
-
-    private String stylizeFemboy(String lower, String upper) {
-        String[] variants = new String[]{
-                "Хе-хе~ Нуу, «" + lower + "» ✨ Звучит супер миленько, не смущай меня так сильно~ 💕",
-                "Приветик~ Если ты про «" + lower + "», то я прямо за~ Давай сделаем это красиво, солнышко?~",
-                "Мм~ «" + lower + "» (⁄ ⁄•⁄ω⁄•⁄ ⁄) Ты такой милый, когда так говоришь~"
-        };
-        return variants[random.nextInt(variants.length)];
-    }
-
-    private String stylizeCatgirl(String lower, String upper) {
-        String[] variants = new String[]{
-                "Мяу! «" + lower + "», ня~ *ушки дёрнулись* Погладь за ушком, мяу~ 🐾",
-                "Мурр... «" + lower + "»~ Я уже тут, не фырчи, мяу~",
-                "Ня-а! «" + lower + "» — фыр-фыр, вот так вот, котик на связи, мяу~"
-        };
-        return variants[random.nextInt(variants.length)];
-    }
-
-    private String stylizeMommy(String lower, String upper) {
-        String[] variants = new String[]{
-                "Иди сюда, мой хороший... «" + lower + "». Не переживай, я всё спокойно улажу, солнышко.",
-                "Умничка, что сказал — «" + lower + "». Я рядом и помогу тебе со всем разобраться.",
-                "Тише, сладкий... «" + lower + "». Всё будет хорошо, можешь на меня положиться."
-        };
-        return variants[random.nextInt(variants.length)];
-    }
-
-    private String stripTrailingPunctuation(String s) {
-        return s.replaceAll("[.!?]+$", "").trim();
-    }
-
-    private String lowercaseFirst(String s) {
-        if (s.isEmpty()) return s;
-        return Character.toLowerCase(s.charAt(0)) + s.substring(1);
+    private static String read(InputStream in) throws IOException {
+        if (in == null) return "";
+        try (InputStream stream = in) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int n;
+            while ((n = stream.read(buffer)) != -1) out.write(buffer, 0, n);
+            return out.toString("UTF-8");
+        }
     }
 }
